@@ -1,5 +1,7 @@
 
+from uuid import UUID
 from fastapi import APIRouter, HTTPException
+
 
 from backend.app.core.database import (
     obtener_conexion,
@@ -60,3 +62,26 @@ def list_audits():
         ).fetchall()
 
     return [Audit.model_validate(dict(registro)) for registro in registros]
+
+
+@router.get("/{audit_id}", response_model=Audit)
+def get_audit(audit_id: UUID):
+    inicializar_base_datos()
+
+    with obtener_conexion() as conexion:
+        registro = conexion.execute(
+            """
+            SELECT id, project_name, target, status, created_at
+            FROM audits
+            WHERE id = ?
+            """,
+            (str(audit_id),)
+        ).fetchone()
+
+    if registro is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Auditoría no encontrada."
+        )
+
+    return Audit.model_validate(dict(registro))
